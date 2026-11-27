@@ -12,10 +12,6 @@ const REQUIRED_ENV_VARS = [
   'VITE_FIREBASE_APP_ID',
 ] as const;
 
-// 可選的環境變數（有預設值或可選）
-const OPTIONAL_ENV_VARS = [
-  'VITE_API_KEY', // Gemini API Key，可透過瀏覽器擴充功能提供
-] as const;
 
 export interface EnvValidationResult {
   valid: boolean;
@@ -38,20 +34,6 @@ export function validateEnvVars(): EnvValidationResult {
     }
   });
 
-  // 檢查可選的環境變數（發出警告）
-  OPTIONAL_ENV_VARS.forEach((key) => {
-    const value = import.meta.env[key];
-    if (!value || value.trim() === '') {
-      // 檢查是否有替代方案（如瀏覽器擴充功能）
-      if (key === 'VITE_API_KEY') {
-        if (typeof window !== 'undefined' && window.aistudio) {
-          // 有擴充功能，不需要警告
-          return;
-        }
-      }
-      warnings.push(key);
-    }
-  });
 
   return {
     valid: missing.length === 0,

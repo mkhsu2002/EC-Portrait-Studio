@@ -101,6 +101,11 @@ export function isNetworkError(error: unknown): boolean {
  * 判斷錯誤是否為暫時性錯誤（可重試）
  */
 export function isRetryableError(error: unknown): boolean {
+  if (error instanceof Error && error.name === 'ApiError') {
+    const status = (error as Error & { status?: number }).status;
+    if (typeof status === 'number') return status >= 500 && status < 600;
+  }
+
   if (isNetworkError(error)) {
     return true;
   }

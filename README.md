@@ -1,10 +1,31 @@
 # AI Digital Portrait Studio
 
-**版本：v1.5**
+**版本：v1.54**
 
 「電商人像攝影棚」是一套基於 React + Vite 的網頁應用，整合 Google Gemini 影像模型與 Firebase 服務，協助品牌快速生成多視角的人像商品圖。專案已開源，歡迎自行部署並依需求調整。
 
 英語說明（English Guide）：[README.en.md](./README.en.md)
+
+## 強化改版計畫
+
+從 **v1.50**（原 v1.5，npm：`1.5.0`）起，每完成且通過驗收一個階段，產品版號加 **0.01**。npm 版本同步使用合法三段版號，例如 v1.51 對應 `1.51.0`。README、套件鎖與產品中繼資料同步登記。未驗證的功能不標為完成；本機候選、正式部署與真實生成分別驗收。
+
+| 版本          | 優先工作                             | 驗收條件                                                                                                    | 狀態                                               |
+| ------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| v1.51         | Gemini 相容性與金鑰安全              | 新模型與比例請求契約測試；前端不收錄部署金鑰、不自動讀取或儲存本機金鑰；回應不可信網址不觸發帶金鑰下載      | 本機完成（11 項測試通過）                          |
+| v1.52         | 歷史存檔、隱私與相容性               | 僅寫設定與縮圖參照；舊紀錄能讀、立即拿到紀錄 ID；存檔失敗可見；新紀錄刪除能清理對應縮圖；不自動刪除既有資料 | 本機完成（17 項測試通過；正式 Firebase/CORS 待驗） |
+| v1.53         | 逐張生成、取消與部分成功             | 預設先生成一張；保留成功結果；單張失敗可單獨重試；取消後忽略過時結果；不自動重送可能已計費的生成            | 本機完成（20 項測試通過）                          |
+| v1.54         | 依賴、型別與 CI                      | 使用受支援的 Node LTS、鎖定 SDK、補齊型別及 CI 驗收；先處理可達的依賴風險，不盲目降版                       | 本機完成（Node 24 驗收；依賴弱點另列）             |
+| v1.55（規劃） | 品質對照、影片介面與對客戶的正式架構 | 用同素材比較預覽與高畫質、驗證正式站和回退；若由站方代付，再做後端金鑰、登入、配額與成本監控                | 尚需正式驗收與付費測試核准                         |
+
+每一階段先跑可以在本機重現的測試、建置與靜態檢查，再登記版本與尚未驗證事項。不在 CI 內呼叫真實 Gemini；推送、部署、正式資料清理及付費驗證另行確認。
+
+### 正式放行與回退
+
+1. 使用隔離環境與合成照片，先驗收登入、短邊手機、金鑰不留存，以及兩個測試帳號的歷史讀取與刪除隔離。檢查 Storage 的跨來源設定，不取用既有客戶影像。
+2. 取得單次付費核准後，用同一套合成參考圖比較 1K 預覽、2K Flash 與 Pro 的人物/商品一致性、文字、延遲和單張費用。影片走獨立驗收，核對確實可以從介面生成、播放及下載，不用模型規格代替實測。
+3. 以固定 commit 驗證 Cloudflare Preview，再以一般訪客瀏覽器讀回正式部署。登入、生成、下載、歷史與錯誤提示都不得用假回應當正式驗收。
+4. 如正式版呈現與 Preview 不符，暫停放行並回退至上一個已驗收部署。v1.52+ 新紀錄不寫舊格式；舊部署可顯示設定與佔位，不可承諾看得到新縮圖。不自動回寫或改動正式資料。
 
 ## 🌐 立即體驗 (Try it Now)
 
@@ -16,7 +37,12 @@
 
 ### 📊 版本歷史
 
-- **v1.5 (Current)**:
+- **v1.54**：升級 Node 24、Vite 7、Vitest 5，固定 Gemini SDK 2.15.0。CI 增加型別檢查與測試。依賴掃描從 22 項降到 16 項，重大項目由 2 降至 0；仍有 9 個高風險標記，包含轉遞標記，不等同正式站的可利用弱點。Firebase 不盲目降版，留待瀏覽器/伺服器使用範圍與受支援修補版確認。
+- **v1.53**：預設生成全身一張，其他視角逐張加拍；失敗可只重試該張，取消則停止等待，不承諾取消計費。每張成功影像各有一筆歷史。
+- **v1.52**：歷史只保存設定與縮圖參照；保留舊版讀取能力，新增待確認的刪除與存檔提示。
+- **v1.51**：更新 Gemini 影像、描述及影片請求；金鑰只留於當前頁面，不追蹤模型回應網址。
+
+- **v1.50（原版）**:
   - 修復部署後圖片生成任務失敗問題，Gemini 影像生成請求已改用目前 API 契約的 `responseFormat.image.aspectRatio`。
   - 將 Gemini 3 Pro 影像模型從舊 preview 名稱更新為正式 `gemini-3-pro-image`，並保留舊歷史紀錄模型值的相容轉換。
   - 改善 Google Gemini SDK 錯誤解析，避免正式環境只顯示「發生未知錯誤」。
@@ -52,9 +78,11 @@
 - React 19、TypeScript、Vite 6
 - Firebase Authentication、Firestore、Storage
 - Google Gemini 影像生成模型：
-  - `gemini-2.5-flash-image`：預設快速影像生成模型
+  - `gemini-3.1-flash-lite-image`：預設快速影像生成模型（舊版快速模型的歷史紀錄自動轉換）
   - `gemini-3-pro-image`：高品質專業影像生成模型
-- Gemini 影像長寬比設定採用目前 API 契約：`responseFormat.image.aspectRatio`
+- 提示詞補寫使用 `gemini-3.5-flash-lite`。換模型無法解除 Google 專案的用量或月支出限制；如遇配額錯誤，請先查看 Google AI Studio 的 Usage 與 Spend。
+- 短片 API 已改接 Gemini Omni 1.2 Flash；新介面與正式產片仍待驗收。Google 已停用舊 Veo 3.1 Fast Preview。
+- Gemini 影像長寬比使用 `imageConfig.aspectRatio`。
 - Tailwind CSS 原子化樣式（以 `className` 直接撰寫）
 
 ## 本地部署流程
@@ -71,8 +99,6 @@
 3. **設定環境變數**（於專案根目錄建立 `.env.local`）
 
    ```dotenv
-   # Gemini API Key（可選，但不建議，可待部署完成後，直接於登入後首頁上手動輸入 Gemini API Key，將API Key 儲存於本地，可降低外洩風險）
-   VITE_API_KEY=你的_GEMINI_API_KEY
 
    # Firebase 設定（必要）
    VITE_FIREBASE_API_KEY=你的_FIREBASE_API_KEY
@@ -86,16 +112,14 @@
    **📝 v1.0 更新：API Key 管理方式**
 
    API Key 的取得與管理已統一改為使用 `ApiKeyContext` 管理：
-   - **優先順序**：環境變數 `VITE_API_KEY` > 瀏覽器擴充功能 `window.aistudio`
    - **優點**：統一管理邏輯，易於測試與擴展
-   - **向後相容**：現有功能不受影響，只是內部實作改為使用 Context
    - 詳細說明請參考 [API_KEY_CONTEXT_REFACTOR.md](./API_KEY_CONTEXT_REFACTOR.md)
 
 4. **啟動開發伺服器**
    ```bash
    npm run dev
    ```
-   伺服器預設位於 `http://localhost:5173`。
+   伺服器預設位於 `http://localhost:3000`。
 5. **建置與預覽正式版**
    ```bash
    npm run build
@@ -130,7 +154,7 @@
    - **Build command**: `npm run build`
    - **Build output directory**: `dist`
    - **Root directory**: `/`（留空也可以，預設就是根目錄）
-   - **Node.js version**: 20（或更高）
+   - **Node.js version**: 24 LTS（依 `.nvmrc`）
 
 3. **設定環境變數** ⚠️ **重要：必須手動設定**
 
@@ -156,7 +180,6 @@
    **可選變數**：
 
    ```
-   VITE_API_KEY = 你的_GEMINI_API_KEY（可選，但不建議，可待部署完成後，直接於登入後首頁上手動輸入 Gemini API Key，將API Key 儲存於本地，可降低外洩風險）
    VITE_BASE_PATH = /（通常保持為 /）
    ```
 
@@ -198,7 +221,6 @@
 - [ ] `.env.local` 檔案已加入 `.gitignore`（不會被提交）
 - [ ] 已測試本地建置 (`npm run build`)
 - [ ] 已選擇部署方式並完成設定
-- [ ] 已了解 API Key 會暴露在前端程式碼中
 
 ---
 
@@ -263,7 +285,7 @@
 - [SECURITY.md](./SECURITY.md) - 安全部署指南
 - [API_KEY_CONTEXT_REFACTOR.md](./API_KEY_CONTEXT_REFACTOR.md) - API Key 統一管理說明（v1.0）
 
-> ⚠️ **安全提醒**：部署到公開平台時，API Key 會暴露在前端程式碼中。建議使用 Firebase Cloud Functions 作為 API 代理，詳見 [SECURITY.md](./SECURITY.md)。
+> ⚠️ **安全提醒**：不要在部署時把站方 Gemini 金鑰注入前端。自帶金鑰僅保留於本頁記憶體；代付版需獨立後端與配額，詳見 [SECURITY.md](./SECURITY.md)。
 
 ## 💬 技術支援與討論
 

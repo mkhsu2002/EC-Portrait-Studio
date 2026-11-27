@@ -1,94 +1,73 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
-import type { FormDataState, ImageResult } from '../types';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import type { FormDataState, ImageResult, ShotLabelKey } from '../types';
 import { useApi } from '../contexts/ApiContext';
 import { useTranslation } from '../contexts/TranslationContext';
-import { handleError, logError, ErrorType } from '../utils/errorHandler';
+import { handleError } from '../utils/errorHandler';
 
-interface UseImageGenerationReturn {
-  generateImages: (formData: FormDataState) => Promise<ImageResult[] | void>;
-  cancel: () => void;
-  isLoading: boolean;
-  error: string | null;
-  images: ImageResult[];
-  setImages: React.Dispatch<React.SetStateAction<ImageResult[]>>;
-  setError: React.Dispatch<React.SetStateAction<string | null>>;
+function releaseImage(image: ImageResult) {
+  if (image.blobUrl) URL.revokeObjectURL(image.blobUrl);
+  if (image.videoSrc?.startsWith('blob:')) URL.revokeObjectURL(image.videoSrc);
 }
 
-/**
- * Hook for managing image generation
- */
-export const useImageGeneration = (): UseImageGenerationReturn => {
-  const api = useApi();
+export function useImageGeneration() {
+  const { generateImage } = useApi();
   const { translateShotLabel, t } = useTranslation();
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [activeShot, setActiveShot] = useState<ShotLabelKey | null>(null);
+  const [failure, setFailure] = useState<{ shot: ShotLabelKey; message: string; form: FormDataState; newSeries: boolean } | null>(null);
   const [images, setImages] = useState<ImageResult[]>([]);
-  const abortControllerRef = useRef<AbortController | null>(null);
-
-  const generateImages = useCallback(
-    async (formData: FormDataState): Promise<ImageResult[] | void> => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-      const abortController = new AbortController();
-      abortControllerRef.current = abortController;
-
-      setIsLoading(true);
-      setError(null);
-      setImages([]);
-
-      try {
-        const shotLabels = {
-          fullBody: translateShotLabel('fullBody'),
-          medium: translateShotLabel('medium'),
-          closeUp: translateShotLabel('closeUp'),
-        };
-
-        const generatedImages = await api.generateImages(formData, shotLabels, abortController.signal);
-        setImages(generatedImages);
-        return generatedImages;
-      } catch (err: any) {
-        if (err.name === 'AbortError' || err.message === 'Request cancelled') {
-          return;
-        }
-        const appError = handleError(err);
-        logError(appError, 'Image Generation');
-        const errorMessage = appError.userMessage || appError.message || t.errors.general;
-        setError(errorMessage);
-        throw err;
-      } finally {
-        if (!abortController.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    },
-    [api, translateShotLabel, t]
-  );
+  const saved = useRef<ImageResult[]>([]);
+  const inFlight = useRef<AbortController | null>(null);
 
   const cancel = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    inFlight.current?.abort();
+    inFlight.current = null;
+    setActiveShot(null);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      images.forEach(img => {
-        if (img.blobUrl) {
-          URL.revokeObjectURL(img.blobUrl);
-        }
-      });
-    };
-  }, [images]);
+  const reset = useCallback(() => {
+    cancel();
+    saved.current.forEach(releaseImage);
+    saved.current = [];
+    setImages([]);
+    setFailure(null);
+  }, [cancel]);
 
-  return {
-    generateImages,
-    cancel,
-    isLoading,
-    error,
-    images,
-    setImages,
-    setError,
-  };
-};
+  const generate = useCallback(async (form: FormDataState, shot: ShotLabelKey, newSeries: boolean) => {
+    if (inFlight.current) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    setActiveShot(shot);
+    setFailure(null);
+    try {
+      const image = await generateImage(form, shot, translateShotLabel(shot), controller.signal);
+      if (controller.signal.aborted || inFlight.current !== controller) {
+        releaseImage(image);
+        return;
+      }
+      const toReplace = saved.current.filter(item => newSeries || item.labelKey === shot);
+      toReplace.forEach(releaseImage);
+      saved.current = [...saved.current.filter(item => !toReplace.includes(item)), image];
+      setImages(saved.current);
+      return image;
+    } catch (error) {
+      if (!controller.signal.aborted && inFlight.current === controller) {
+        const mapped = handleError(error);
+        setFailure({ shot, form, newSeries, message: mapped.userMessage || t.errors.general });
+      }
+    } finally {
+      if (inFlight.current === controller) {
+        inFlight.current = null;
+        setActiveShot(null);
+      }
+    }
+  }, [generateImage, t, translateShotLabel]);
 
+  useEffect(() => () => {
+    inFlight.current?.abort();
+    inFlight.current = null;
+    saved.current.forEach(releaseImage);
+    saved.current = [];
+  }, []);
+
+  return { generate, cancel, reset, images, failure, activeShot, isLoading: activeShot !== null };
+}

@@ -53,6 +53,7 @@ export type ShotLabelKey = "fullBody" | "medium" | "closeUp" | "specialAngle";
 export interface ImageResult {
   src: string;
   blobUrl?: string;
+  thumbnailPath?: string;
   base64?: string;
   label: string;
   labelKey?: ShotLabelKey;

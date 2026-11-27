@@ -64,11 +64,7 @@ export const useVideoGeneration = (): UseVideoGenerationReturn => {
           const appError = handleError(err);
           logError(appError, 'Video Generation');
           
-          if (appError.message.includes('Requested entity was not found')) {
-            errorMessage = t.errors.missingApiKey;
-          } else {
-            errorMessage = appError.userMessage || appError.message;
-          }
+          errorMessage = appError.userMessage || appError.message;
         }
 
         setImages((prev) =>

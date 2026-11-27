@@ -1,6 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { useApiKey } from '../contexts/ApiKeyContext';
-import { useTranslation } from '../contexts/TranslationContext';
 
 interface ApiKeyInputProps {
   onClose?: () => void;
@@ -8,15 +7,13 @@ interface ApiKeyInputProps {
 }
 
 const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false }) => {
-  const { setManualApiKey, clearManualApiKey, getManualApiKeyPreview, getApiKeySource, isApiKeyAvailable } = useApiKey();
-  const { t } = useTranslation();
+  const { setManualApiKey, clearManualApiKey, getApiKeySource, isApiKeyAvailable } = useApiKey();
   const [apiKey, setApiKey] = useState('');
   const [isVisible, setIsVisible] = useState(showOnMount);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const currentPreview = getManualApiKeyPreview();
   const currentSource = getApiKeySource();
 
   // 如果沒有 API Key 且 showOnMount 為 true，自動顯示對話框
@@ -37,9 +34,9 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
       return;
     }
 
-    // 基本格式驗證（Gemini API Key 通常以 AIza 開頭）
-    if (!trimmedKey.startsWith('AIza') && trimmedKey.length < 20) {
-      setError('API Key 格式可能不正確。Gemini API Key 通常以 "AIza" 開頭');
+    // 不依賴供應商可變更的金鑰前綴。
+    if (trimmedKey.replace(/\s+/g, '').length < 20) {
+      setError('API Key 看起來不完整，請確認已複製完整金鑰');
       return;
     }
 
@@ -78,7 +75,7 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
         <button
           onClick={handleToggle}
           className="bg-slate-800/50 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors flex items-center gap-2"
-          title={currentSource === 'manual' ? `已設定手動 API Key: ${currentPreview}` : '設定 API Key'}
+          title={currentSource === 'manual' ? '本次已設定 Gemini API Key' : '設定 API Key'}
         >
           <svg
             className="w-4 h-4"
@@ -157,7 +154,7 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
               為了確保安全，請使用您自己的 API Key。
             </p>
             <p className="text-purple-100 text-sm">
-              您的 Key 只會儲存在瀏覽器中，不會上傳至伺服器。
+              金鑰只在本頁使用，重新整理、關頁或登出後須重新輸入。呼叫 Gemini 時會傳給 Google。
             </p>
           </div>
 
@@ -169,6 +166,8 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
+                autoComplete="off"
+                spellCheck={false}
                 value={apiKey}
                 onChange={(e) => {
                   setApiKey(e.target.value);
@@ -212,7 +211,7 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
           {/* 成功訊息 */}
           {success && (
             <div className="mb-4 bg-green-500/20 border border-green-500/50 text-green-200 text-sm px-4 py-2 rounded-lg">
-              API Key 已儲存！
+              本次使用的 API Key 已設定。
             </div>
           )}
 
@@ -223,6 +222,12 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
           >
             開始使用
           </button>
+
+          {currentSource === 'manual' && (
+            <button type="button" onClick={clearManualApiKey} className="mb-4 w-full text-purple-100 underline">
+              清除本次金鑰
+            </button>
+          )}
 
           {/* 取得 API Key 連結 */}
           <div className="text-center">

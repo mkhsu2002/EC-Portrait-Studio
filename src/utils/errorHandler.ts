@@ -66,6 +66,29 @@ export function handleError(error: unknown, userMessage?: string): AppError {
     };
   }
 
+  // The Gemini SDK exposes HTTP status on ApiError, not on a fetch Response.
+  if (error instanceof Error && (error.name === 'ApiError' || typeof (error as Error & { status?: unknown }).status === 'number')) {
+    const status = (error as Error & { status?: number }).status;
+    const detail = error.message;
+    const mapped: [ErrorType, string, boolean] =
+      status === 402 || status === 429 || /RESOURCE_EXHAUSTED|spend limit|spend cap/i.test(detail)
+        ? [ErrorType.QUOTA, 'Gemini 配額或支出上限已達。請到 Google AI Studio 查看用量與支出；換模型不會解除專案上限。', false]
+        : status === 404
+          ? [ErrorType.API, 'Gemini 找不到此模型，或目前的專案沒有存取權。請確認模型與專案設定。', false]
+          : status === 401 || status === 403 || /API_KEY_INVALID|API_KEY_EXPIRED/i.test(detail)
+            ? [ErrorType.AUTH, 'Gemini 拒絕請求。請確認金鑰、專案權限和帳單狀態。', false]
+            : status === 400
+              ? [ErrorType.API, 'Gemini 不接受這次請求。請確認所選模型與輸入設定。', false]
+              : [ErrorType.API, 'Gemini 暫時無法完成請求，請稍後再試。', typeof status === 'number' && status >= 500 && status < 600];
+
+    return {
+      type: mapped[0],
+      message: `Gemini API (${status ?? 'unknown'})`,
+      retryable: mapped[2],
+      userMessage: userMessage || mapped[1],
+    };
+  }
+
   // HTTP 錯誤
   if (error instanceof Response) {
     if (error.status >= 500 && error.status < 600) {

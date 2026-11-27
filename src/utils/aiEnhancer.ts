@@ -1,5 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
-import { FormDataState } from "../types";
+import type { FormDataState } from "../types";
+import { DESCRIPTION_MODEL } from "./geminiModels";
+import { handleError } from "./errorHandler";
 
 export interface AIResponse {
   success: boolean;
@@ -53,11 +55,11 @@ Please generate a creative, surprising, and high-quality visual description (pro
     const fullPrompt = `${contextPrompt}\n${userInstruction}`;
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: DESCRIPTION_MODEL,
       contents: fullPrompt,
       config: {
         temperature: 0.7,
-        maxOutputTokens: 100,
+        maxOutputTokens: 512,
       },
     });
 
@@ -66,8 +68,8 @@ Please generate a creative, surprising, and high-quality visual description (pro
     } else {
       return { success: false, error: "No text returned from API" };
     }
-  } catch (error: any) {
-    console.error("AI Enhancement Error:", error);
-    return { success: false, error: error.message || "Unknown error occurred" };
+  } catch (error: unknown) {
+    const appError = handleError(error);
+    return { success: false, error: appError.userMessage || appError.message };
   }
 }

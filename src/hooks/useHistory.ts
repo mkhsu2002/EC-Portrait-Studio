@@ -1,179 +1,61 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { HistoryItem, HistoryFormData, FormDataState } from '../types';
-import { useApi } from '../contexts/ApiContext';
+import type { HistoryItem, FormDataState, ImageResult } from '../types';
 import { useAuth } from '../contexts/AuthContext';
-import { IMAGE_MODELS } from '../constants';
-import { fetchUserHistory, addHistoryRecord, deleteHistoryRecord as deleteHistoryRecordService } from '../services/historyService';
-import { handleError, logError } from '../utils/errorHandler';
+import { fetchUserHistory, addHistoryRecord, deleteHistoryRecord as deleteRecord } from '../services/historyService';
+import { restoreHistoryForm } from '../utils/historyPayload';
+import { useTranslation } from '../contexts/TranslationContext';
 
-interface UseHistoryReturn {
-  history: HistoryItem[];
-  isLoading: boolean;
-  error: string | null;
-  loadHistory: () => Promise<void>;
-  saveHistoryRecord: (formData: FormDataState, images: HistoryItem['images'], thumbnailUrls?: string[]) => Promise<void>;
-  deleteHistoryRecord: (recordId: string) => Promise<void>;
-  sanitizeFormDataForHistory: (data: FormDataState) => HistoryFormData;
-  restoreFormDataFromHistory: (historyData: HistoryFormData) => FormDataState;
-}
-
-/**
- * Hook for managing history records
- */
-export const useHistory = (): UseHistoryReturn => {
-  const api = useApi();
+export const useHistory = () => {
   const { user } = useAuth();
+  const { language } = useTranslation();
+  const uid = user?.uid;
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const sanitizeFormDataForHistory = useCallback(
-    (data: FormDataState): HistoryFormData => ({
-      productName: data.productName,
-      clothingStyle: data.clothingStyle,
-      clothingSeason: data.clothingSeason,
-      modelGender: data.modelGender,
-      background: data.background,
-      expression: data.expression,
-      pose: data.pose,
-      lighting: data.lighting,
-      aspectRatio: data.aspectRatio,
-      imageModel: data.imageModel,
-      additionalDescription: data.additionalDescription,
-      faceImage: data.faceImage
-        ? {
-            name: data.faceImage.name,
-            mimeType: data.faceImage.mimeType,
-            hasData: !!data.faceImage.data,
-          }
-        : null,
-      objectImage: data.objectImage
-        ? {
-            name: data.objectImage.name,
-            mimeType: data.objectImage.mimeType,
-            hasData: !!data.objectImage.data,
-          }
-        : null,
-    }),
-    []
-  );
-
-  const restoreFormDataFromHistory = useCallback(
-    (historyData: HistoryFormData): FormDataState => ({
-      productName: historyData.productName,
-      clothingStyle: historyData.clothingStyle,
-      clothingSeason: historyData.clothingSeason,
-      modelGender: historyData.modelGender,
-      background: historyData.background,
-      expression: historyData.expression,
-      pose: historyData.pose,
-      lighting: historyData.lighting,
-      aspectRatio: historyData.aspectRatio,
-      imageModel: historyData.imageModel || IMAGE_MODELS[0], // 向後相容
-      additionalDescription: historyData.additionalDescription,
-      faceImage: null,
-      objectImage: null,
-    }),
-    []
-  );
-
-  const loadHistory = useCallback(async () => {
-    if (!user) {
+  useEffect(() => {
+    let cancelled = false;
+    if (!uid) {
       setHistory([]);
       setIsLoading(false);
       return;
     }
-
     setIsLoading(true);
     setError(null);
+    fetchUserHistory(uid)
+      .then(records => {
+        if (!cancelled) setHistory(current => [...current, ...records.filter(record => !current.some(item => item.id === record.id))].slice(0, 5));
+      })
+      .catch(() => {
+        if (!cancelled) setError(language === 'zh' ? '無法載入歷史紀錄。' : 'History could not be loaded.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [uid, language]);
 
+  const saveHistoryRecord = useCallback(async (form: FormDataState, images: ImageResult[]) => {
+    if (!uid) return;
+    setError(null);
     try {
-      const records = await fetchUserHistory(user.uid);
-      setHistory(records);
-    } catch (err) {
-      const appError = handleError(err, '載入歷史紀錄失敗');
-      logError(appError, 'Load History');
-      setError(appError.userMessage || appError.message);
-    } finally {
-      setIsLoading(false);
+      const item = await addHistoryRecord(uid, form, images);
+      setHistory(current => [item, ...current].slice(0, 5));
+    } catch {
+      setError(language === 'zh' ? '圖片已產生，但歷史紀錄未儲存。請先下載圖片。' : 'Images are ready, but history was not saved. Download them now.');
     }
-  }, [user, api]);
+  }, [uid, language]);
 
-  /**
-   * 儲存歷史紀錄
-   * 
-   * 架構說明：
-   * - images: 原圖保留 Data URL（本地），不上傳到 Firebase
-   * - thumbnailUrls: 縮圖 URL（已上傳到 Firebase Storage），供 History 顯示
-   */
-  const saveHistoryRecord = useCallback(
-    async (formData: FormDataState, images: HistoryItem['images'], thumbnailUrls?: string[]) => {
-      if (!user) return;
+  const deleteHistoryRecord = useCallback(async (id: string) => {
+    if (!uid) return;
+    setError(null);
+    try {
+      await deleteRecord(uid, id);
+      setHistory(current => current.filter(item => item.id !== id));
+    } catch {
+      setError(language === 'zh' ? '無法完全刪除紀錄，請稍後重試。' : 'History could not be fully deleted. Please try again.');
+    }
+  }, [uid, language]);
 
-      try {
-        const historySnapshot: HistoryItem = {
-          formData: sanitizeFormDataForHistory(formData),
-          // 不儲存原圖的 Data URL 到 Firestore（太大），只儲存基本資訊
-          images: images.map((img, index) => ({
-            ...img,
-            // 如果有縮圖 URL，使用縮圖；否則保留原始 src（但不會存到 Firestore）
-            src: thumbnailUrls?.[index] || '',
-          })),
-          thumbnailUrls: thumbnailUrls || [],
-        };
-
-        setHistory((prevHistory) => {
-          const newHistory = [historySnapshot, ...prevHistory].slice(0, 5);
-          return newHistory;
-        });
-
-        await addHistoryRecord(user.uid, historySnapshot);
-      } catch (err) {
-        const appError = handleError(err, '儲存歷史紀錄失敗');
-        logError(appError, 'Save History');
-        // 不顯示錯誤給使用者，因為這不影響主要功能
-        console.error('Failed to persist history record:', err);
-      }
-    },
-    [user, api, sanitizeFormDataForHistory]
-  );
-
-  const deleteHistoryRecord = useCallback(
-    async (recordId: string) => {
-      if (!user) return;
-
-      try {
-        await deleteHistoryRecordService(user.uid, recordId);
-        setHistory((prevHistory) => prevHistory.filter((item) => item.id !== recordId));
-      } catch (err) {
-        const appError = handleError(err, '刪除歷史紀錄失敗');
-        logError(appError, 'Delete History');
-        throw appError;
-      }
-    },
-    [user, api]
-  );
-
-  useEffect(() => {
-    loadHistory();
-    // 移除 [loadHistory] 依賴，避免無限循環（這點在優化報告中被提及）
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-
-  return {
-    history,
-    isLoading,
-    error,
-    loadHistory,
-    saveHistoryRecord,
-    deleteHistoryRecord,
-    sanitizeFormDataForHistory,
-    restoreFormDataFromHistory,
-  };
+  return { history, isLoading, error, saveHistoryRecord, deleteHistoryRecord, restoreFormDataFromHistory: restoreHistoryForm };
 };
-
-
-
-
-
-

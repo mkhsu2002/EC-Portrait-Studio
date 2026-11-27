@@ -1,20 +1,50 @@
-import React from "react";
-import type { HistoryItem } from "../types";
+import React, { useEffect, useState } from "react";
+import type { HistoryItem, ImageResult } from "../types";
 import HistoryIcon from "./icons/HistoryIcon";
 import { useTranslation } from "../contexts/TranslationContext";
 
+import { readHistoryThumbnail } from "../services/historyService";
+
+function HistoryThumbnail({ uid, image, name }: { uid: string; image?: ImageResult; name: string }) {
+  const [signedImage, setSignedImage] = useState<{ path: string; url: string }>();
+  const path = image?.thumbnailPath;
+  useEffect(() => {
+    if (!path) return;
+    let active = true;
+    let url: string | undefined;
+    readHistoryThumbnail(uid, path).then(blob => {
+      if (!active) return;
+      url = URL.createObjectURL(blob);
+      setSignedImage({ path, url });
+    }).catch(() => { /* Keep the placeholder if the thumbnail is unavailable. */ });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [uid, path]);
+
+  const source = path && signedImage?.path === path ? signedImage.url : image?.src;
+  return source
+    ? <img src={source} alt={name} className="w-16 h-16 rounded-md object-cover flex-shrink-0 border border-slate-600" loading="lazy" decoding="async" />
+    : <div aria-hidden="true" className="w-16 h-16 rounded-md bg-slate-600 flex-shrink-0" />;
+}
+
 interface HistoryPanelProps {
+  uid: string;
+  error?: string | null;
+  onDelete?: (id: string) => void;
   history: HistoryItem[];
   onRestore: (item: HistoryItem) => void;
   isLoading?: boolean;
 }
 
-const HistoryPanel: React.FC<HistoryPanelProps> = React.memo(({ history, onRestore, onDelete, isLoading = false }) => {
-  const { t, translateOption } = useTranslation();
+const HistoryPanel: React.FC<HistoryPanelProps> = React.memo(({ history, uid, error, onRestore, onDelete, isLoading = false }) => {
+  const { t, translateOption, language } = useTranslation();
 
   return (
     <div className="bg-slate-800/50 p-6 rounded-xl border border-slate-700">
       <h2 className="text-2xl font-semibold mb-4 text-slate-200">{t.history.title}</h2>
+      {error && <p role="status" className="py-2 text-amber-200 text-sm">{error}</p>}
       {isLoading ? (
         <p className="text-slate-500 text-center py-4">{t.history.loading}</p>
       ) : history.length === 0 ? (
@@ -32,22 +62,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = React.memo(({ history, onResto
                     className="flex-1 flex items-center gap-4 p-3 rounded-lg bg-slate-700/50 hover:bg-slate-700 transition-colors text-left"
                     aria-label={t.history.restoreLabel(item.formData.productName)}
                   >
-                    {/* 使用縮圖 URL（來自 Firebase Storage）或佔位圖 */}
-                    {(item.thumbnailUrls?.[0] || item.images[0]?.src) ? (
-                      <img
-                        src={item.thumbnailUrls?.[0] || item.images[0]?.src || ""}
-                        alt={item.formData.productName}
-                        className="w-16 h-16 rounded-md object-cover flex-shrink-0 border border-slate-600"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 rounded-md bg-slate-600 flex-shrink-0 border border-slate-600 flex items-center justify-center">
-                        <svg className="w-8 h-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                      </div>
-                    )}
+                    <HistoryThumbnail uid={uid} image={item.images[0]} name={item.formData.productName} />
                     <div className="flex-grow overflow-hidden">
                       <p className="font-semibold text-slate-200 truncate">{item.formData.productName}</p>
                       <p className="text-sm text-slate-400 truncate">{`${styleLabel}, ${backgroundLabel}`}</p>
@@ -58,7 +73,9 @@ const HistoryPanel: React.FC<HistoryPanelProps> = React.memo(({ history, onResto
                   </button>
                   {onDelete && item.id && (
                     <button
-                      onClick={() => onDelete(item.id!)}
+                      onClick={() => {
+                        if (item.id && window.confirm(language === 'zh' ? '要刪除此筆歷史紀錄嗎？' : 'Delete this history entry?')) onDelete(item.id);
+                      }}
                       className="p-2 rounded-lg bg-slate-700/50 hover:bg-red-600/20 text-slate-400 hover:text-red-400 transition-colors flex-shrink-0"
                       aria-label="刪除紀錄"
                       title="刪除紀錄"

@@ -257,7 +257,7 @@ const optionLabels: Record<Language, OptionLabelMap> = {
       "男性模特兒": "男性模特兒",
     },
     imageModel: {
-      "gemini-2.5-flash-image": "Gemini 2.5 Flash（快速，經濟）",
+      "gemini-3.1-flash-lite-image": "Gemini 3.1 Flash Lite Image（快速，經濟）",
       "gemini-3-pro-image": "Gemini 3 Pro（高品質，專業）",
     },
   },
@@ -500,7 +500,7 @@ const optionLabels: Record<Language, OptionLabelMap> = {
       "男性模特兒": "Male model",
     },
     imageModel: {
-      "gemini-2.5-flash-image": "Gemini 2.5 Flash (Fast, Economical)",
+      "gemini-3.1-flash-lite-image": "Gemini 3.1 Flash Lite Image (Fast, Economical)",
       "gemini-3-pro-image": "Gemini 3 Pro (High Quality, Professional)",
     },
   },
@@ -591,6 +591,7 @@ interface PromptDisplayTranslations {
   downloadImage: string;
   downloading: string;
   clickToEnlarge: string;
+  closeModal: string;
   downloadHint: string;
 }
 
@@ -749,6 +750,7 @@ const translations: Record<Language, Translations> = {
       "downloadImage": "下載圖片",
       "downloading": "下載中...",
       "clickToEnlarge": "點擊圖片可放大檢視",
+      "closeModal": "關閉圖片預覽",
     },
     history: {
       "title": "歷史紀錄",
@@ -878,6 +880,7 @@ const translations: Record<Language, Translations> = {
       "downloadImage": "Download image",
       "downloading": "Downloading...",
       "clickToEnlarge": "Click image to enlarge",
+      "closeModal": "Close image preview",
     },
     history: {
       "title": "History",

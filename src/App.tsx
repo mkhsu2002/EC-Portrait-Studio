@@ -1,3 +1,4 @@
+import type { FormDataState, ShotLabelKey } from './types';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import Header from './components/Header';
 import AuthGate from './components/AuthGate';
@@ -34,7 +35,7 @@ const ComponentLoader: React.FC = () => (
 
 const AppContent: React.FC = () => {
   const { user, initializing } = useAuth();
-  const { t } = useTranslation();
+  const { t, language, translateShotLabel } = useTranslation();
   const api = useApi();
   const { isApiKeyAvailable } = useApiKey();
 
@@ -42,6 +43,7 @@ const AppContent: React.FC = () => {
   const formDataHook = useFormData();
   const { formData } = formDataHook;
   const imageGeneration = useImageGeneration();
+  const [series, setSeries] = useState<FormDataState | null>(null);
   const history = useHistory();
 
   const [generatedPrompt, setGeneratedPrompt] = useState<string>('');
@@ -84,72 +86,31 @@ const AppContent: React.FC = () => {
     }
   };
 
-  const handleGenerate = async () => {
-    if (imageGeneration.isLoading) {
-      return;
-    }
-
+  const runShot = async (shot: ShotLabelKey, source: FormDataState, newSeries: boolean) => {
+    if (imageGeneration.isLoading) return;
     setError(null);
     setShowErrorToast(false);
-
-    // 驗證表單資料
-    const formValidation = validateFormData(formData);
-    if (!formValidation.valid) {
-      const firstError = Object.values(formValidation.errors)[0];
-      setError(firstError || '表單驗證失敗');
+    const validation = validateFormData(source);
+    if (!validation.valid) {
+      setError(Object.values(validation.errors)[0] || t.errors.general);
       return;
     }
-
-    if (!user) {
-      setError(t.errors.mustLogin);
+    if (!user || !api.checkApiKeyAvailable()) {
+      setError(user ? t.errors.missingApiKey : t.errors.mustLogin);
       return;
     }
-
-    if (!api.checkApiKeyAvailable()) {
-      setError(t.errors.missingApiKey);
-      return;
-    }
-
-    // v1.0: 已移除使用額度限制，使用者可使用自己的 API Key 無限制生成
-
-    try {
-      // 生成圖片（保留在本地，Data URL 格式）
-      const generatedImages = await imageGeneration.generateImages(formData);
-
-      if (!generatedImages || generatedImages.length === 0) {
-        return;
-      }
-
-      // 顯示生成的圖片（本地 Data URL）
-      imageGeneration.setImages(generatedImages);
-
-      // 上傳縮圖到 Firebase Storage（供 History 顯示）
-      let thumbnailUrls: string[] = [];
-      try {
-        thumbnailUrls = await api.uploadHistoryThumbnails(user.uid, generatedImages);
-      } catch (uploadError) {
-        const appError = handleError(uploadError);
-        logError(appError, 'Upload History Thumbnails');
-        // 不中斷流程，History 會顯示佔位圖
-      }
-
-      // 儲存歷史紀錄（包含縮圖 URL）
-      await history.saveHistoryRecord(formData, generatedImages, thumbnailUrls);
-    } catch (err) {
-      const appError = handleError(err);
-      logError(appError, 'Generate Images');
-      // 使用更具體的錯誤訊息，如果沒有則使用通用訊息
-      const errorMessage = appError.userMessage || appError.message || t.errors.general;
-      setError(errorMessage);
-      setShowErrorToast(true);
-    }
+    const image = await imageGeneration.generate(source, shot, newSeries);
+    if (!image) return;
+    if (newSeries) setSeries(source);
+    void history.saveHistoryRecord(source, [image]);
   };
-
+  const handleGenerate = () => runShot('fullBody', formData, true);
 
   const handleRestoreHistory = (item: typeof history.history[0]) => {
     const restored = history.restoreFormDataFromHistory(item.formData);
     formDataHook.setFormData(restored);
-    imageGeneration.setImages([]);
+    imageGeneration.reset();
+    setSeries(null);
     setError(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -211,7 +172,6 @@ const AppContent: React.FC = () => {
             setShowErrorToast(false);
             setError(null);
           }}
-          onRetry={imageGeneration.isLoading ? undefined : handleGenerate}
           autoClose={true}
           autoCloseDelay={8000}
         />
@@ -233,19 +193,49 @@ const AppContent: React.FC = () => {
             <Suspense fallback={<ComponentLoader />}>
               <HistoryPanel
                 history={history.history}
+                uid={user.uid}
+                error={history.error}
                 onRestore={handleRestoreHistory}
                 onDelete={handleDeleteHistory}
                 isLoading={history.isLoading}
               />
             </Suspense>
           </div>
-          <div className="sticky top-8">
+          <div className="sticky top-8 space-y-4">
+            {imageGeneration.activeShot && (
+              <div role="status" className="p-3 text-sm text-slate-200">
+                {translateShotLabel(imageGeneration.activeShot)} ·{' '}
+                <button type="button" onClick={imageGeneration.cancel} className="underline">
+                  {language === 'zh' ? '停止等待' : 'Stop waiting'}
+                </button>
+                <p>{language === 'zh' ? '已送出的請求仍可能計費。' : 'A request already sent may still be billed.'}</p>
+              </div>
+            )}
+            {imageGeneration.failure && (
+              <div role="status" className="p-3 text-sm text-amber-200">
+                {translateShotLabel(imageGeneration.failure.shot)}：{imageGeneration.failure.message}{' '}
+                <button type="button" className="underline" onClick={() => {
+                  const pending = imageGeneration.failure;
+                  if (pending) void runShot(pending.shot, pending.form, pending.newSeries);
+                }}>{language === 'zh' ? '只重試此張' : 'Retry this shot only'}</button>
+              </div>
+            )}
+            {series && (
+              <div className="p-3 text-sm text-slate-200">
+                <p>{language === 'zh' ? '用本組設定加拍（每次一張，Google 可能計費）' : 'Add a shot using this series’ settings (one request per shot; Google charges may apply).'}</p>
+                {(series.angleImage ? ['medium', 'closeUp', 'specialAngle'] as const : ['medium', 'closeUp'] as const).map(shot => (
+                  <button type="button" key={shot} disabled={imageGeneration.isLoading || imageGeneration.images.some(image => image.labelKey === shot)} className="mr-3 underline disabled:opacity-50" onClick={() => void runShot(shot, series, false)}>
+                    {translateShotLabel(shot)}
+                  </button>
+                ))}
+              </div>
+            )}
             <Suspense fallback={<ComponentLoader />}>
               <PromptDisplay
                 prompt={generatedPrompt}
                 images={imageGeneration.images}
-                isLoading={imageGeneration.isLoading}
-                error={error || imageGeneration.error}
+                isLoading={imageGeneration.isLoading && imageGeneration.images.length === 0}
+                error={imageGeneration.images.length ? null : error}
                 productName={formData.productName}
                 aspectRatio={formData.aspectRatio}
               />
@@ -268,14 +258,19 @@ const AppContent: React.FC = () => {
   );
 };
 
+const CredentialScope: React.FC = () => {
+  const { user } = useAuth();
+  return (
+    <ApiKeyProvider key={user?.uid ?? "signed-out"}>
+      <ApiProvider><AppContent /></ApiProvider>
+    </ApiKeyProvider>
+  );
+};
+
 const App: React.FC = () => (
   <ErrorBoundary>
     <TranslationProvider>
-      <ApiKeyProvider>
-        <ApiProvider>
-          <AppContent />
-        </ApiProvider>
-      </ApiKeyProvider>
+      <CredentialScope />
     </TranslationProvider>
   </ErrorBoundary>
 );

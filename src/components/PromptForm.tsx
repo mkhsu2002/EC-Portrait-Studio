@@ -38,7 +38,7 @@ const FileInput: React.FC<{
   name: "faceImage" | "objectImage" | "poseImage" | "expressionImage" | "angleImage";
   file: { name: string; data?: string; mimeType?: string } | null;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onFileRemove: (name: "faceImage" | "objectImage") => void;
+  onFileRemove: PromptFormProps["onFileRemove"];
   selectLabel: string;
   removeLabel: string;
 }> = ({ label, name, file, onFileChange, onFileRemove, selectLabel, removeLabel }) => {
@@ -106,7 +106,7 @@ const PromptForm: React.FC<PromptFormProps> = React.memo(({
   onGenerate,
   isLoading,
 }) => {
-  const { t, translateOption } = useTranslation();
+  const { t, language, translateOption } = useTranslation();
   const { getApiKey } = useApiKey();
   const [isEnhancing, setIsEnhancing] = useState(false);
 
@@ -382,7 +382,7 @@ const PromptForm: React.FC<PromptFormProps> = React.memo(({
               {t.form.generating}
             </>
           ) : (
-            t.form.generateButton
+            language === "zh" ? "生成第一張（全身）" : "Generate first shot (full body)"
           )}
         </button>
       </div>

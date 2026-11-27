@@ -1,7 +1,7 @@
 {
   "name": "ai-digital-portrait-studio-v1.0",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.54.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,17 +11,22 @@
     "lint:fix": "eslint . --ext ts,tsx --fix",
     "format": "prettier --write \"**/*.{ts,tsx,json,css,md}\"",
     "format:check": "prettier --check \"README*.md\" \"package*.json\" \"metadata.json\" \"index.html\" \"eslint.config.js\"",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@google/genai": "latest",
+    "@google/genai": "2.15.0",
     "@react-hook/window-size": "^3.1.1",
     "firebase": "^12.5.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.2.0",
     "@types/node": "^22.14.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.47.0",
     "@typescript-eslint/parser": "^8.47.0",
     "@vitejs/plugin-react": "^5.0.0",
@@ -29,14 +34,15 @@
     "eslint": "^9.39.1",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
+    "jsdom": "^25.0.1",
     "postcss": "^8.5.1",
     "prettier": "^3.6.2",
     "tailwindcss": "^3.4.15",
     "typescript": "~5.8.2",
-    "vite": "^6.2.0",
-    "vitest": "^2.1.8",
-    "jsdom": "^25.0.1",
-    "@testing-library/react": "^16.2.0",
-    "@testing-library/dom": "^10.4.0"
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24 <25"
   }
 }

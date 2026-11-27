@@ -1,6 +1,6 @@
 # AI Digital Portrait Studio
 
-**Version: v1.5**
+**Version: v1.54**
 
 AI Digital Portrait Studio is a React + Vite web application that integrates Google Gemini image models with Firebase services to help brands quickly generate multi-angle portrait product images. The project is open source—feel free to deploy and customize according to your needs.
 
@@ -16,7 +16,23 @@ If you want to deploy it yourself, please refer to the GitHub/Cloudflare Pages d
 
 ## 📋 Version Information
 
-### v1.5 (Current)
+### v1.54
+
+Node 24, Vite 7 and Vitest 5, with a pinned Gemini SDK and CI type and test gates. Additional dependency advisories require separate applicability review.
+
+### v1.53
+
+One shot at a time, keep completed images, retry only the failed shot, and stop waiting without promising provider-side cancellation.
+
+### v1.52
+
+History stores metadata and authenticated thumbnail paths, not original images. Live Firebase/CORS verification is pending.
+
+### v1.51
+
+Gemini model migration, page-memory-only credentials, and inline-only image results.
+
+### v1.50 (original)
 
 **Major Changes**:
 
@@ -48,9 +64,11 @@ If you want to deploy it yourself, please refer to the GitHub/Cloudflare Pages d
 - React 19, TypeScript, Vite 6
 - Firebase Authentication, Firestore, Storage
 - Google Gemini image generation models:
-  - `gemini-2.5-flash-image`: default fast image generation model
+  - `gemini-3.1-flash-lite-image`: default fast image generation model (legacy fast-model history is mapped automatically)
   - `gemini-3-pro-image`: high-quality professional image generation model
-- Gemini image aspect ratio configuration uses the current API contract: `responseFormat.image.aspectRatio`
+- Prompt enhancement uses `gemini-3.5-flash-lite`. Changing models does not remove Google project usage or monthly spend limits; check Usage and Spend in Google AI Studio on quota errors.
+- Cinemagraphs use Gemini Omni 1.2 Flash via the Interactions API, replacing the retired Veo 3.1 Fast Preview.
+- Gemini image aspect ratio uses `imageConfig.aspectRatio`.
 - Veo video generation: `veo-3.1-fast-generate-preview`
 - Tailwind-style utility classes written directly via `className`
 
@@ -68,8 +86,6 @@ If you want to deploy it yourself, please refer to the GitHub/Cloudflare Pages d
 3. **Configure environment variables** (create `.env.local` in the project root)
 
    ```dotenv
-   # Gemini API Key (optional, but not recommended. After deployment, users can manually enter their Gemini API Key on the homepage after login. Storing the API Key locally reduces the risk of exposure)
-   VITE_API_KEY=YOUR_GEMINI_OR_VEO_API_KEY
 
    # Firebase Configuration (required)
    VITE_FIREBASE_API_KEY=YOUR_FIREBASE_API_KEY
@@ -83,16 +99,14 @@ If you want to deploy it yourself, please refer to the GitHub/Cloudflare Pages d
    **📝 v1.0 Update: API Key Management**
 
    API Key acquisition and management have been unified using `ApiKeyContext`:
-   - **Priority**: Environment variable `VITE_API_KEY` > Browser extension `window.aistudio`
    - **Benefits**: Unified management logic, easy to test and extend
-   - **Backward Compatible**: Existing functionality is unaffected, only internal implementation uses Context
    - For detailed information, please refer to [API_KEY_CONTEXT_REFACTOR.md](./API_KEY_CONTEXT_REFACTOR.md)
 
 4. **Start the development server**
    ```bash
    npm run dev
    ```
-   The server is available at `http://localhost:5173`.
+   The server is available at `http://localhost:3000`.
 5. **Build and preview production version**
    ```bash
    npm run build
@@ -144,7 +158,7 @@ The project has GitHub Actions automated deployment workflows configured. When y
          - name: Setup Node.js
            uses: actions/setup-node@v4
            with:
-             node-version: '20'
+             node-version-file: '.nvmrc'
              cache: 'npm'
 
          - name: Install dependencies
@@ -153,7 +167,6 @@ The project has GitHub Actions automated deployment workflows configured. When y
          - name: Build
            run: npm run build
            env:
-             VITE_API_KEY: ${{ secrets.VITE_API_KEY }}
              VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
              VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
              VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
@@ -186,7 +199,6 @@ The project has GitHub Actions automated deployment workflows configured. When y
    - Go to GitHub repository → **Settings** → **Secrets and variables** → **Actions**
    - Click **New repository secret** and add the following Secrets:
      ```
-     VITE_API_KEY=YOUR_GEMINI_API_KEY (optional, but not recommended. After deployment, users can manually enter their Gemini API Key on the homepage after login. Storing the API Key locally reduces the risk of exposure)
      VITE_FIREBASE_API_KEY=YOUR_FIREBASE_API_KEY
      VITE_FIREBASE_AUTH_DOMAIN=xxx.firebaseapp.com
      VITE_FIREBASE_PROJECT_ID=YOUR_PROJECT_ID
@@ -251,7 +263,7 @@ The project has GitHub Actions automated deployment workflows configured. When y
    - **Build command**: `npm run build`
    - **Build output directory**: `dist`
    - **Root directory**: `/` (or leave empty, default is root)
-   - **Node.js version**: 20 (or higher)
+   - **Node.js version**: 24 LTS (see `.nvmrc`)
 
 3. **Configure environment variables** ⚠️ **Important: Must be set manually**
 
@@ -277,7 +289,6 @@ The project has GitHub Actions automated deployment workflows configured. When y
    **Optional Variables**:
 
    ```
-   VITE_API_KEY = YOUR_GEMINI_API_KEY (optional, but not recommended. After deployment, users can manually enter their Gemini API Key on the homepage after login. Storing the API Key locally reduces the risk of exposure)
    VITE_BASE_PATH = / (usually keep as /)
    ```
 
@@ -367,7 +378,6 @@ Before deploying, please confirm:
 - [ ] `.env.local` file is added to `.gitignore` (will not be committed)
 - [ ] Local build has been tested (`npm run build`)
 - [ ] Deployment method has been selected and configured
-- [ ] Understand that API Keys will be exposed in frontend code
 
 ---
 
@@ -447,7 +457,7 @@ For detailed setup, please refer to <a href="https://firebase.google.com/docs/we
 - [API_KEY_CONTEXT_REFACTOR.md](./API_KEY_CONTEXT_REFACTOR.md) - API Key unified management explanation (v1.0)
 - [cloudflare-pages-setup.md](./cloudflare-pages-setup.md) - Cloudflare Pages detailed setup guide
 
-> ⚠️ **Security Reminder**: When deploying to public platforms, API Keys will be exposed in frontend code. It's recommended to use Firebase Cloud Functions as an API proxy. For details, see [SECURITY.md](./SECURITY.md).
+> ⚠️ **Security Reminder**: Never inject a Gemini key into a public frontend build. User-provided keys are held in page memory only; a managed deployment requires an authenticated backend with quotas. For details, see [SECURITY.md](./SECURITY.md).
 
 ## 💬 Technical Support & Discussion
 

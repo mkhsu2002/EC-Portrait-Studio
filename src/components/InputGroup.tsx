@@ -2,7 +2,7 @@
 import React from 'react';
 
 interface InputGroupProps {
-  label: string;
+  label: React.ReactNode;
   children: React.ReactNode;
 }
 
