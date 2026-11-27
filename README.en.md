@@ -1,6 +1,6 @@
 # AI Digital Portrait Studio
 
-**Version: v1.54**
+**Version: v1.55**
 
 AI Digital Portrait Studio is a React + Vite web application that integrates Google Gemini image models with Firebase services to help brands quickly generate multi-angle portrait product images. The project is open source—feel free to deploy and customize according to your needs.
 
@@ -15,6 +15,10 @@ No deployment needed! Click the link below and enter your own Gemini API Key (wi
 If you want to deploy it yourself, please refer to the GitHub/Cloudflare Pages deployment guide below!
 
 ## 📋 Version Information
+
+### v1.55
+
+The sign-in page, studio heading, and browser tab derive their version from the package version. The release test checks matching documentation and metadata.
 
 ### v1.54
 
@@ -53,7 +57,7 @@ Gemini model migration, page-memory-only credentials, and inline-only image resu
 
 ## Core Features
 
-- **Multi-angle Image Generation**: Generate full-body, half-body, and close-up images in one go, automatically applying the selected aspect ratio.
+- **Multi-angle Image Generation**: Generate a full-body image first, then add individual half-body, close-up, or custom-angle shots as needed.
 - **Optional Reference Materials**: Support uploading face images and product objects to enhance generation consistency.
 - **History & Restore**: Each logged-in user can keep the latest 5 generation records and load settings with one click.
 - **Dynamic Image Extension**: Convert any image to Gemini Veo for 720p dynamic video generation.
@@ -61,7 +65,7 @@ Gemini model migration, page-memory-only credentials, and inline-only image resu
 
 ## Tech Stack
 
-- React 19, TypeScript, Vite 6
+- React 19, TypeScript, Vite 7
 - Firebase Authentication, Firestore, Storage
 - Google Gemini image generation models:
   - `gemini-3.1-flash-lite-image`: default fast image generation model (legacy fast-model history is mapped automatically)
@@ -76,8 +80,8 @@ Gemini model migration, page-memory-only credentials, and inline-only image resu
 
 1. **Get the code**
    ```bash
-   git clone <a href="https://github.com/mkhsu2002/AI_Digital_Portrait_Studio.git" target="_blank" rel="noopener noreferrer">https://github.com/mkhsu2002/AI_Digital_Portrait_Studio.git</a>
-   cd AI_Digital_Portrait_Studio
+   git clone https://github.com/mkhsu2002/EC-Portrait-Studio.git
+   cd EC-Portrait-Studio
    ```
 2. **Install dependencies**
    ```bash

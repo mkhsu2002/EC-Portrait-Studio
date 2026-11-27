@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from "react";
+import { appVersion } from '../version';
 import { useAuth } from "../contexts/AuthContext";
 import { useTranslation } from "../contexts/TranslationContext";
 
@@ -76,7 +77,7 @@ const AuthGate: React.FC = () => {
           {t.toggleLabel}
         </button>
         <h1 className="text-3xl font-bold text-center mb-6 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-teal-300">
-          {t.auth.appTitle}
+          {t.auth.appTitle}{' '}<span className="whitespace-nowrap">{appVersion}</span>
         </h1>
         <div className="flex justify-center mb-6">
           <div className="inline-flex rounded-md border border-slate-700 bg-slate-900/60 p-1">

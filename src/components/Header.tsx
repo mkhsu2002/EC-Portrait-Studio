@@ -1,4 +1,5 @@
 import React from 'react';
+import { appVersion } from '../version';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../contexts/TranslationContext';
 import ApiKeyInput from './ApiKeyInput';
@@ -15,7 +16,7 @@ const Header: React.FC<HeaderProps> = () => {
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="text-center sm:text-left">
         <h1 className="text-4xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-teal-300">
-          {t.header.title}
+          {t.header.title}{' '}<span className="whitespace-nowrap">{appVersion}</span>
         </h1>
         <p className="mt-2 text-lg text-slate-400 max-w-2xl">
           {t.header.subtitle}
