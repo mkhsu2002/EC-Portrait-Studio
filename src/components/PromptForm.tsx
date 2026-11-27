@@ -387,6 +387,13 @@ const PromptForm: React.FC<PromptFormProps> = React.memo(({
               </option>
             ))}
           </select>
+          <p className="mt-2 text-xs text-slate-300">
+            {zh ? '三款生圖模型都需啟用 Gemini API 計費，與 Gemini 訂閱無關。' : 'All three image models require Gemini API billing, separate from a Gemini subscription.'}
+            {' '}
+            <a className="underline" href="https://aistudio.google.com/docs/pricing#gemini-nano-banana-2.1" target="_blank" rel="noopener noreferrer">
+              {zh ? 'Google 官方定價' : 'Google pricing'}
+            </a>
+          </p>
         </InputGroup>
       </div>
       <div className="mt-8">

@@ -6,11 +6,12 @@ import { isRetryableError } from "./retry";
 
 describe("Gemini migration", () => {
   it("offers current image models and migrates old history", () => {
-    expect(IMAGE_MODELS).toEqual(["gemini-3.1-flash-lite-image", "gemini-3-pro-image"]);
+    expect(IMAGE_MODELS).toEqual(["gemini-3.1-flash-lite-image", "gemini-nano-banana-2.1", "gemini-3-pro-image"]);
     expect(normalizeImageModel("gemini-2.5-flash-image")).toBe(IMAGE_MODELS[0]);
     expect(normalizeImageModel()).toBe(IMAGE_MODELS[0]);
-    expect(normalizeImageModel("gemini-3-pro-image-preview")).toBe(IMAGE_MODELS[1]);
+    expect(normalizeImageModel("gemini-3-pro-image-preview")).toBe(IMAGE_MODELS[2]);
     expect(normalizeImageModel(IMAGE_MODELS[1])).toBe(IMAGE_MODELS[1]);
+    expect(normalizeImageModel(IMAGE_MODELS[2])).toBe(IMAGE_MODELS[2]);
     expect(DESCRIPTION_MODEL).toBe("gemini-3.5-flash-lite");
   });
 

@@ -257,8 +257,9 @@ const optionLabels: Record<Language, OptionLabelMap> = {
       "男性模特兒": "男性模特兒",
     },
     imageModel: {
-      "gemini-3.1-flash-lite-image": "Gemini 3.1 Flash Lite Image（快速，經濟）",
-      "gemini-3-pro-image": "Gemini 3 Pro（高品質，專業）",
+      "gemini-3.1-flash-lite-image": "快速預覽｜Nano Banana 2 Lite",
+      "gemini-nano-banana-2.1": "電商主力｜Nano Banana 2.1（2K）",
+      "gemini-3-pro-image": "精修備選｜Nano Banana Pro",
     },
   },
   en: {
@@ -500,8 +501,9 @@ const optionLabels: Record<Language, OptionLabelMap> = {
       "男性模特兒": "Male model",
     },
     imageModel: {
-      "gemini-3.1-flash-lite-image": "Gemini 3.1 Flash Lite Image (Fast, Economical)",
-      "gemini-3-pro-image": "Gemini 3 Pro (High Quality, Professional)",
+      "gemini-3.1-flash-lite-image": "Quick preview | Nano Banana 2 Lite",
+      "gemini-nano-banana-2.1": "E-commerce | Nano Banana 2.1 (2K)",
+      "gemini-3-pro-image": "Finishing | Nano Banana Pro",
     },
   },
 };

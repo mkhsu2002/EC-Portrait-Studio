@@ -5,8 +5,8 @@ import type { GeminiResponse, GeminiCandidate } from '../types/api';
 import { resolveImageBytes, base64ToBlob } from '../utils/imageUtils';
 import { buildApiBasePrompt, addShotInstruction, addReferenceImageInstructions } from '../utils/promptBuilder';
 import { useApiKey } from './ApiKeyContext';
-import { extractInlineImage, requestGeminiImage } from '../utils/geminiImage';
-import { normalizeImageModel } from '../utils/geminiModels';
+import { extractInlineImage, requestCommerceImage, requestGeminiImage } from '../utils/geminiImage';
+import { COMMERCE_IMAGE_MODEL, normalizeImageModel } from '../utils/geminiModels';
 import { generatePortraitCinemagraph } from '../utils/geminiVideo';
 
 interface ApiContextValue {
@@ -106,9 +106,15 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...references.flatMap(image => image ? [{ inlineData: { data: image.data, mimeType: image.mimeType } }] : []),
       { text: addReferenceImageInstructions(addShotInstruction(buildApiBasePrompt(formData), shot), formData) },
     ];
-    const response = await requestGeminiImage(client, normalizeImageModel(formData.imageModel), parts, formData.aspectRatio, signal);
-    const image = extractInlineImage(extractCandidates(response as GeminiResponse)?.[0]?.content?.parts ?? []);
-    if (!image) throw new Error(response.promptFeedback?.blockReason ?? 'Gemini did not return an embedded image.');
+    const model = normalizeImageModel(formData.imageModel);
+    let image: { base64: string; mimeType: string } | undefined;
+    if (model === COMMERCE_IMAGE_MODEL) {
+      image = await requestCommerceImage(client, parts, formData.aspectRatio, signal);
+    } else {
+      const response = await requestGeminiImage(client, model, parts, formData.aspectRatio, signal);
+      image = extractInlineImage(extractCandidates(response as GeminiResponse)?.[0]?.content?.parts ?? []);
+      if (!image) throw new Error(response.promptFeedback?.blockReason ?? 'Gemini did not return an embedded image.');
+    }
     const blobUrl = URL.createObjectURL(base64ToBlob(image.base64, image.mimeType));
     return { src: blobUrl, blobUrl, label, labelKey: shot, videoSrc: null, isGeneratingVideo: false, videoError: null };
   }, [getGeminiClient, extractCandidates, apiKeyContext]);

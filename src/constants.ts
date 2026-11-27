@@ -1,4 +1,4 @@
-import { DEFAULT_IMAGE_MODEL, PRO_IMAGE_MODEL } from "./utils/geminiModels";
+import { DEFAULT_IMAGE_MODEL, COMMERCE_IMAGE_MODEL, PRO_IMAGE_MODEL } from "./utils/geminiModels";
 
 export const CLOTHING_STYLES = [
   "街頭風",
@@ -275,5 +275,6 @@ export const MODEL_GENDERS = ["女性模特兒", "男性模特兒"];
 // 圖片生成模型選項
 export const IMAGE_MODELS = [
   DEFAULT_IMAGE_MODEL,
+  COMMERCE_IMAGE_MODEL,
   PRO_IMAGE_MODEL,
 ];
