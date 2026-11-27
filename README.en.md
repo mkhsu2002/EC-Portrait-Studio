@@ -1,6 +1,6 @@
 # AI Digital Portrait Studio
 
-**Version: v1.58**
+**Version: v1.59**
 
 AI Digital Portrait Studio is a React + Vite web application that integrates Google Gemini image models with Firebase services to help brands quickly generate multi-angle portrait product images. The project is open source—feel free to deploy and customize according to your needs.
 
@@ -15,6 +15,10 @@ No deployment needed! Click the link below and enter your own Gemini API Key (wi
 If you want to deploy it yourself, please refer to the GitHub/Cloudflare Pages deployment guide below!
 
 ## 📋 Version Information
+
+### v1.59
+
+All three image model choices show a rounded per-image output estimate in TWD. It excludes input, reasoning and taxes.
 
 ### v1.58
 

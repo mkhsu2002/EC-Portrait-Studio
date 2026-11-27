@@ -23,6 +23,7 @@ import { enhanceDescription } from "../utils/aiEnhancer";
 import { useRef, useState } from "react";
 import { DESCRIPTION_DIRECTIONS, descriptionContext } from "../utils/descriptionPrompt";
 import { MAX_DESCRIPTION_LENGTH } from "../utils/validation";
+import { ESTIMATED_TWD_PER_USD, imageOutputEstimateTwd } from "../utils/imagePricing";
 
 interface PromptFormProps {
   formData: FormDataState;
@@ -381,13 +382,22 @@ const PromptForm: React.FC<PromptFormProps> = React.memo(({
             onChange={onFormChange}
             className="w-full bg-slate-700 border border-slate-600 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
           >
-            {IMAGE_MODELS.map((model) => (
-              <option key={model} value={model}>
-                {translateOption("imageModel", model)}
-              </option>
-            ))}
+            {IMAGE_MODELS.map((model) => {
+              const estimate = imageOutputEstimateTwd(model);
+              return (
+                <option key={model} value={model}>
+                  {translateOption("imageModel", model)}
+                  {estimate && (zh ? ` · 約 NT$${estimate}／張` : ` · ~NT$${estimate}/image`)}
+                </option>
+              );
+            })}
           </select>
           <p className="mt-2 text-xs text-slate-300">
+            {zh
+              ? `估價僅含影像輸出，以 US$1 ≈ NT$${ESTIMATED_TWD_PER_USD} 換算，不含文字、參考圖、推理與稅費。`
+              : `Image output only, using US$1 ≈ NT$${ESTIMATED_TWD_PER_USD}; excludes text, reference images, reasoning and taxes.`}
+          </p>
+          <p className="mt-1 text-xs text-slate-300">
             {zh ? '三款生圖模型都需啟用 Gemini API 計費，與 Gemini 訂閱無關。' : 'All three image models require Gemini API billing, separate from a Gemini subscription.'}
             {' '}
             <a className="underline" href="https://aistudio.google.com/docs/pricing#gemini-nano-banana-2.1" target="_blank" rel="noopener noreferrer">
