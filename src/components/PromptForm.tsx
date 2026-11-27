@@ -20,7 +20,9 @@ import BackgroundSelect from "./BackgroundSelect";
 import { useTranslation } from "../contexts/TranslationContext";
 import { useApiKey } from "../contexts/ApiKeyContext";
 import { enhanceDescription } from "../utils/aiEnhancer";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { DESCRIPTION_DIRECTIONS, descriptionContext } from "../utils/descriptionPrompt";
+import { MAX_DESCRIPTION_LENGTH } from "../utils/validation";
 
 interface PromptFormProps {
   formData: FormDataState;
@@ -109,37 +111,45 @@ const PromptForm: React.FC<PromptFormProps> = React.memo(({
   const { t, language, translateOption } = useTranslation();
   const { getApiKey } = useApiKey();
   const [isEnhancing, setIsEnhancing] = useState(false);
+  const [suggestion, setSuggestion] = useState<{ text: string; source: string } | null>(null);
+  const [descriptionError, setDescriptionError] = useState('');
+  const pending = useRef(false);
+  const lastDirection = useRef<string | undefined>(undefined);
+  const descriptionSource = JSON.stringify([descriptionContext(formData), formData.additionalDescription]);
+  const visibleSuggestion = suggestion?.source === descriptionSource ? suggestion : null;
+  const zh = language === 'zh';
 
-  const handleEnhanceDescription = async () => {
+  const handleEnhanceDescription = async (editing: boolean) => {
+    if (pending.current) return;
     const apiKey = getApiKey();
+    setDescriptionError('');
     if (!apiKey) {
-      alert(t.errors.missingApiKey || "Please set your Gemini API Key to use this feature.");
+      setDescriptionError(t.errors.missingApiKey);
       return;
     }
-
+    pending.current = true;
+    setSuggestion(null);
     setIsEnhancing(true);
+    const choices = DESCRIPTION_DIRECTIONS.filter(direction => direction !== lastDirection.current);
+    const direction = choices[Math.floor(Math.random() * choices.length)];
+    if (!editing) lastDirection.current = direction;
     try {
-      const response = await enhanceDescription(
-        formData.additionalDescription,
-        formData,
-        apiKey
-      );
-
+      const response = await enhanceDescription(editing ? formData.additionalDescription : '', formData, apiKey, direction);
       if (response.success && response.content) {
-        // 更新表單資料
-        const syntheticEvent = {
-          target: { name: 'additionalDescription', value: response.content },
-        } as React.ChangeEvent<HTMLTextAreaElement>;
-        onFormChange(syntheticEvent);
+        setSuggestion({ text: response.content, source: descriptionSource });
       } else {
-        alert(response.error || "Failed to generate description.");
+        setDescriptionError(response.error || (zh ? '沒有收到可用的建議，原文未更改。' : 'No usable suggestion. Your draft is unchanged.'));
       }
-    } catch (error) {
-      console.error(error);
-      alert("An unexpected error occurred.");
     } finally {
+      pending.current = false;
       setIsEnhancing(false);
     }
+  };
+
+  const applyDescription = () => {
+    if (!visibleSuggestion) return;
+    onFormChange({ target: { name: 'additionalDescription', value: visibleSuggestion.text } } as React.ChangeEvent<HTMLTextAreaElement>);
+    setSuggestion(null);
   };
 
   return (
@@ -250,31 +260,41 @@ const PromptForm: React.FC<PromptFormProps> = React.memo(({
         </InputGroup>
 
         <InputGroup label={
-          <div className="flex items-center justify-between w-full">
-            <span>{t.form.additionalDescription}</span>
-            <button
-              type="button"
-              onClick={handleEnhanceDescription}
-              disabled={isEnhancing || isLoading}
-              className="text-xs font-semibold px-2 py-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded shadow transition-all disabled:opacity-50 flex flex-row items-center gap-1"
-            >
-              {isEnhancing && <SpinnerIcon className="w-3 h-3 animate-spin"/>}
-              {isEnhancing ? t.form.enhancing : t.form.enhanceDescription}
-            </button>
-          </div>
+          <span>{t.form.additionalDescription}</span>
         }>
+          <div className="mb-2 flex flex-wrap gap-2">
+            <button type="button" onClick={() => void handleEnhanceDescription(false)} disabled={isEnhancing || isLoading}
+              className="rounded bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">
+              {zh ? 'AI 隨機提案' : 'AI suggest a direction'}
+            </button>
+            <button type="button" onClick={() => void handleEnhanceDescription(true)} disabled={isEnhancing || isLoading || !formData.additionalDescription.trim()}
+              className="rounded border border-indigo-400/50 px-2 py-1.5 text-xs font-semibold text-indigo-100 hover:bg-indigo-700/50 disabled:opacity-50">
+              {zh ? 'AI 潤飾原文' : 'AI refine my draft'}
+            </button>
+            {isEnhancing && <span role="status" className="self-center text-xs text-slate-300">{t.form.enhancing}</span>}
+          </div>
           <textarea
             name="additionalDescription"
+            aria-label={t.form.additionalDescription}
             value={formData.additionalDescription}
             onChange={onFormChange}
             rows={3}
-            maxLength={500}
+            maxLength={MAX_DESCRIPTION_LENGTH}
             className="w-full bg-slate-700 border border-slate-600 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
             placeholder={t.form.additionalPlaceholder}
           />
           <div className="text-xs text-slate-400 mt-1 text-right">
-            {formData.additionalDescription.length}/500
+            {formData.additionalDescription.length}/{MAX_DESCRIPTION_LENGTH}
           </div>
+          {descriptionError && <p role="alert" className="mt-2 text-sm text-amber-200">{descriptionError}</p>}
+          {visibleSuggestion && (
+            <div className="mt-2 space-y-2 rounded border border-indigo-400/40 bg-slate-900/40 p-3">
+              <p className="text-xs font-semibold text-indigo-200">{zh ? 'AI 建議 · 尚未套用' : 'AI suggestion · not applied'}</p>
+              <p className="break-words text-sm text-slate-200">{visibleSuggestion.text}</p>
+              <button type="button" onClick={applyDescription} className="mr-3 rounded bg-indigo-600 px-2 py-1 text-xs font-semibold text-white">{zh ? '套用建議' : 'Apply suggestion'}</button>
+              <button type="button" onClick={() => setSuggestion(null)} className="px-2 py-1 text-xs text-slate-300 underline">{zh ? '保留原文' : 'Keep my draft'}</button>
+            </div>
+          )}
         </InputGroup>
 
         <InputGroup label={t.form.modelGender}>
