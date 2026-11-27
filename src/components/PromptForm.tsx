@@ -115,7 +115,7 @@ const PromptForm: React.FC<PromptFormProps> = React.memo(({
   const [descriptionError, setDescriptionError] = useState('');
   const pending = useRef(false);
   const lastDirection = useRef<string | undefined>(undefined);
-  const descriptionSource = JSON.stringify([descriptionContext(formData), formData.additionalDescription]);
+  const descriptionSource = JSON.stringify([language, descriptionContext(formData), formData.additionalDescription]);
   const visibleSuggestion = suggestion?.source === descriptionSource ? suggestion : null;
   const zh = language === 'zh';
 
@@ -134,7 +134,7 @@ const PromptForm: React.FC<PromptFormProps> = React.memo(({
     const direction = choices[Math.floor(Math.random() * choices.length)];
     if (!editing) lastDirection.current = direction;
     try {
-      const response = await enhanceDescription(editing ? formData.additionalDescription : '', formData, apiKey, direction);
+      const response = await enhanceDescription(editing ? formData.additionalDescription : '', formData, apiKey, direction, language);
       if (response.success && response.content) {
         setSuggestion({ text: response.content, source: descriptionSource });
       } else {
