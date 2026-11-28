@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useMemo, useCallback, useState } from 'react';
+import React, { createContext, useContext, useMemo, useCallback, useLayoutEffect, useEffect, useState } from 'react';
+
+import { readTabCredential, removeTabCredential, writeTabCredential } from './tabCredential';
 
 // 定義 AIStudio 介面
 declare global {
@@ -43,10 +45,10 @@ export interface ApiKeyContextValue {
    */
   getApiKeySource: () => 'manual' | 'extension' | 'none';
   
-  /**
-   * 設定手動輸入的 API Key（僅在記憶體）
-   */
-  setManualApiKey: (apiKey: string) => void;
+  // Returns true only if the user opted in and the tab write succeeded.
+  setManualApiKey: (apiKey: string, rememberInTab?: boolean) => boolean;
+  rememberedInTab: boolean;
+  stopRemembering: () => void;
   
   /**
    * 清除手動輸入的 API Key
@@ -62,8 +64,39 @@ const ApiKeyContext = createContext<ApiKeyContextValue | undefined>(undefined);
  * API Key Context Provider
  * 統一管理 API Key 的取得與使用
  */
-export const ApiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [manualApiKey, setManualApiKeyState] = useState('');
+export const ApiKeyProvider: React.FC<{
+  children: React.ReactNode;
+  ownerUid?: string;
+  authReady?: boolean;
+}> = ({ children, ownerUid, authReady = true }) => {
+  // CredentialScope remounts this provider when the authenticated account changes.
+  const [{ key: manualApiKey, expiresAt }, setCredential] = useState<{
+    key: string;
+    expiresAt: number | null;
+  }>(() => {
+    const record = authReady && ownerUid ? readTabCredential() : null;
+    return record && record.uid === ownerUid
+      ? { key: record.key, expiresAt: record.expiresAt }
+      : { key: '', expiresAt: null };
+  });
+  const rememberedInTab = expiresAt !== null;
+
+  useLayoutEffect(() => {
+    // Firebase briefly reports no user during reload. Do not clear at that point.
+    if (!authReady) return;
+    if (!ownerUid || readTabCredential()?.uid !== ownerUid) removeTabCredential();
+  }, [authReady, ownerUid]);
+
+  const stopRemembering = useCallback(() => {
+    removeTabCredential();
+    setCredential((current) => ({ ...current, expiresAt: null }));
+  }, []);
+
+  useEffect(() => {
+    if (expiresAt === null) return;
+    const timer = window.setTimeout(stopRemembering, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, stopRemembering]);
   const getApiKey = useCallback(() => manualApiKey, [manualApiKey]);
   const getApiKeySource = useCallback((): 'manual' | 'extension' | 'none' => {
     if (manualApiKey) return 'manual';
@@ -101,12 +134,19 @@ export const ApiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
-  const setManualApiKey = useCallback((key: string) => {
-    setManualApiKeyState(key.replace(/\s+/g, ''));
-  }, []);
+  const setManualApiKey = useCallback((key: string, rememberInTab = false) => {
+    const normalized = key.replace(/\s+/g, '');
+    removeTabCredential();
+    const expiry = normalized && rememberInTab && authReady && ownerUid
+      ? writeTabCredential(ownerUid, normalized)
+      : null;
+    setCredential({ key: normalized, expiresAt: expiry });
+    return expiry !== null;
+  }, [authReady, ownerUid]);
 
   const clearManualApiKey = useCallback(() => {
-    setManualApiKeyState('');
+    removeTabCredential();
+    setCredential({ key: '', expiresAt: null });
   }, []);
 
   const value = useMemo<ApiKeyContextValue>(
@@ -119,6 +159,8 @@ export const ApiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       getApiKeySource,
       setManualApiKey,
       clearManualApiKey,
+      rememberedInTab,
+      stopRemembering,
     }),
     [
       getApiKey,
@@ -129,6 +171,8 @@ export const ApiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       getApiKeySource,
       setManualApiKey,
       clearManualApiKey,
+      rememberedInTab,
+      stopRemembering,
     ]
   );
 

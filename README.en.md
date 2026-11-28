@@ -1,6 +1,6 @@
 # AI Digital Portrait Studio
 
-**Version: v1.59**
+**Version: v1.60**
 
 AI Digital Portrait Studio is a React + Vite web application that integrates Google Gemini image models with Firebase services to help brands quickly generate multi-angle portrait product images. The project is open source—feel free to deploy and customize according to your needs.
 
@@ -15,6 +15,10 @@ No deployment needed! Click the link below and enter your own Gemini API Key (wi
 If you want to deploy it yourself, please refer to the GitHub/Cloudflare Pages deployment guide below!
 
 ## 📋 Version Information
+
+### v1.60
+
+Optional tab-only Gemini key retention, off by default. Opted-in keys can survive a reload for up to eight hours and are removed on sign-out, account change, or manual clear. The status does not validate the key or quota.
 
 ### v1.59
 
@@ -477,7 +481,7 @@ For detailed setup, please refer to <a href="https://firebase.google.com/docs/we
 - [API_KEY_CONTEXT_REFACTOR.md](./API_KEY_CONTEXT_REFACTOR.md) - API Key unified management explanation (v1.0)
 - [cloudflare-pages-setup.md](./cloudflare-pages-setup.md) - Cloudflare Pages detailed setup guide
 
-> ⚠️ **Security Reminder**: Never inject a Gemini key into a public frontend build. User-provided keys are held in page memory only; a managed deployment requires an authenticated backend with quotas. For details, see [SECURITY.md](./SECURITY.md).
+> ⚠️ **Security Reminder**: Never inject a Gemini key into a public frontend build. User-provided keys remain in page memory by default, with optional tab storage; a managed deployment requires an authenticated backend with quotas. For details, see [SECURITY.md](./SECURITY.md).
 
 ## 💬 Technical Support & Discussion
 

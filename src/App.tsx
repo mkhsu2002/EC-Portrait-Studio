@@ -259,9 +259,10 @@ const AppContent: React.FC = () => {
 };
 
 const CredentialScope: React.FC = () => {
-  const { user } = useAuth();
+  const { user, initializing } = useAuth();
+  const ownerUid = user?.uid;
   return (
-    <ApiKeyProvider key={user?.uid ?? "signed-out"}>
+    <ApiKeyProvider key={initializing ? "loading" : ownerUid ? `user:${ownerUid}` : "signed-out"} ownerUid={ownerUid} authReady={!initializing}>
       <ApiProvider><AppContent /></ApiProvider>
     </ApiKeyProvider>
   );

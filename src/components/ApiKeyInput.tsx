@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
+import { useTranslation } from '../contexts/TranslationContext';
 import { useApiKey } from '../contexts/ApiKeyContext';
 
 interface ApiKeyInputProps {
@@ -7,7 +8,11 @@ interface ApiKeyInputProps {
 }
 
 const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false }) => {
-  const { setManualApiKey, clearManualApiKey, getApiKeySource, isApiKeyAvailable } = useApiKey();
+  const { language } = useTranslation();
+  const zh = language === 'zh';
+  const { setManualApiKey, clearManualApiKey, getApiKeySource, isApiKeyAvailable, rememberedInTab, stopRemembering } = useApiKey();
+  const [remember, setRemember] = useState(false);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [apiKey, setApiKey] = useState('');
   const [isVisible, setIsVisible] = useState(showOnMount);
   const [showPassword, setShowPassword] = useState(false);
@@ -23,59 +28,59 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
     }
   }, [showOnMount]); // 移除 isApiKeyAvailable，因為它是函數
 
-  const handleSave = useCallback(() => {
-    setError(null);
-    setSuccess(false);
-
-    const trimmedKey = apiKey.trim();
-    
-    if (!trimmedKey) {
-      setError('請輸入 API Key');
-      return;
-    }
-
-    // 不依賴供應商可變更的金鑰前綴。
-    if (trimmedKey.replace(/\s+/g, '').length < 20) {
-      setError('API Key 看起來不完整，請確認已複製完整金鑰');
-      return;
-    }
-
-    try {
-      setManualApiKey(trimmedKey);
-      setSuccess(true);
-      setApiKey('');
-      setTimeout(() => {
-        setIsVisible(false);
-        setSuccess(false);
-        onClose?.();
-      }, 1500);
-    } catch (err) {
-      setError('儲存失敗，請稍後再試');
-    }
-  }, [apiKey, setManualApiKey, onClose]);
-
   const handleClose = useCallback(() => {
     setIsVisible(false);
     setError(null);
     setSuccess(false);
     setApiKey('');
+    setShowPassword(false);
+    setRemember(false);
+    setStorageUnavailable(false);
     onClose?.();
   }, [onClose]);
 
-  const handleToggle = useCallback(() => {
-    setIsVisible((prev) => !prev);
+  const handleSave = () => {
     setError(null);
     setSuccess(false);
-  }, []);
+    setStorageUnavailable(false);
+    const trimmedKey = apiKey.replace(/\s+/g, '');
+    if (!trimmedKey) {
+      setError(zh ? '請輸入 API Key' : 'Enter your API key.');
+      return;
+    }
+    if (trimmedKey.length < 20) {
+      setError(zh ? 'API Key 看起來不完整，請確認已複製完整金鑰' : 'This key looks incomplete. Check that you copied the full value.');
+      return;
+    }
+    const savedInTab = setManualApiKey(trimmedKey, remember);
+    setApiKey('');
+    setShowPassword(false);
+    setRemember(false);
+    if (remember && !savedInTab) {
+      setStorageUnavailable(true);
+      return;
+    }
+    setSuccess(true);
+  };
+
+  const handleClear = () => {
+    clearManualApiKey();
+    setSuccess(false);
+    setStorageUnavailable(false);
+    setApiKey('');
+    setShowPassword(false);
+    setRemember(false);
+    setError(null);
+  };
 
   // 如果不需要顯示模態對話框，顯示小按鈕
   if (!isVisible) {
     return (
       <div className="relative">
         <button
-          onClick={handleToggle}
+          onClick={() => setIsVisible(true)}
           className="bg-slate-800/50 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors flex items-center gap-2"
-          title={currentSource === 'manual' ? '本次已設定 Gemini API Key' : '設定 API Key'}
+          title={currentSource === 'manual' ? (zh ? '金鑰已設定，尚未驗證' : 'Key set, not verified') : (zh ? '設定 API Key' : 'Set API key')}
         >
           <svg
             className="w-4 h-4"
@@ -91,9 +96,9 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
             />
           </svg>
           {currentSource === 'manual' ? (
-            <span className="text-green-400">API Key 已設定</span>
+            <span className="text-green-400">{rememberedInTab ? (zh ? 'API Key 已暫存' : 'API key saved in tab') : (zh ? 'API Key 已設定' : 'API key set')}</span>
           ) : (
-            <span>設定 API Key</span>
+            <span>{zh ? '設定 API Key' : 'Set API key'}</span>
           )}
         </button>
       </div>
@@ -117,7 +122,7 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
           <button
             onClick={handleClose}
             className="absolute top-4 right-4 text-purple-200 hover:text-white transition-colors"
-            aria-label="關閉"
+            aria-label={zh ? '關閉' : 'Close'}
           >
             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -145,16 +150,16 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
 
           {/* 標題 */}
           <h2 className="text-2xl font-bold text-white text-center mb-4">
-            Setup Gemini API
+            {zh ? '設定 Gemini API Key' : 'Set up Gemini API'}
           </h2>
 
           {/* 說明文字 */}
           <div className="space-y-2 mb-6 text-center">
             <p className="text-purple-100 text-sm">
-              為了確保安全，請使用您自己的 API Key。
+              {zh ? '請使用自己的 Gemini API Key，文字和影像共用同一把。' : 'Use your own Gemini API key for both text and images.'}
             </p>
             <p className="text-purple-100 text-sm">
-              金鑰只在本頁使用，重新整理、關頁或登出後須重新輸入。呼叫 Gemini 時會傳給 Google。
+              {zh ? '預設只在本頁使用，重新整理就要重輸。只有呼叫 Gemini 時才會傳給 Google。' : 'By default, refreshing clears your key. It is sent to Google only when calling Gemini.'}
             </p>
           </div>
 
@@ -167,13 +172,16 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
               <input
                 type={showPassword ? "text" : "password"}
                 autoComplete="off"
+                aria-label="Gemini API Key"
                 spellCheck={false}
                 value={apiKey}
                 onChange={(e) => {
                   setApiKey(e.target.value);
                   setError(null);
+                  setSuccess(false);
+                  setStorageUnavailable(false);
                 }}
-                placeholder="輸入您的 Gemini API Key"
+                placeholder={zh ? '輸入您的 Gemini API Key' : 'Enter your Gemini API key'}
                 className="w-full bg-purple-900/50 border border-purple-600/50 rounded-lg px-4 py-3 text-white placeholder-purple-300/50 focus:ring-2 focus:ring-purple-400 focus:border-purple-400 focus:outline-none transition-all"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
@@ -201,6 +209,30 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
             </div>
           </div>
 
+          <label className="mb-2 flex gap-2 text-sm font-medium text-purple-100">
+            <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+            {zh ? '在此分頁暫存金鑰' : 'Remember this key in this tab'}
+          </label>
+          <p className="mb-4 text-xs text-purple-200">
+            {zh
+              ? '勾選並儲存後，同一分頁重整可沿用，最長 8 小時。不跨裝置同步。瀏覽器可能還原分頁，請勿在共用裝置啟用。'
+              : 'After saving, this tab can restore your key for up to 8 hours. It does not sync across devices. Browsers may restore tabs; do not enable on shared devices.'}
+          </p>
+
+          {currentSource === 'manual' && (
+            <p className="mb-4 text-sm text-purple-100">
+              {rememberedInTab
+                ? (zh ? '目前已在此分頁暫存，尚未驗證。' : 'Saved in this tab, not verified.')
+                : (zh ? '目前已設定，尚未驗證。' : 'Key set, not verified.')}
+            </p>
+          )}
+
+          {storageUnavailable && (
+            <p role="status" className="mb-4 text-sm text-amber-200">
+              {zh ? '瀏覽器無法暫存。金鑰僅在目前頁面有效。' : 'Tab storage is unavailable. Your key works on this page only until refresh.'}
+            </p>
+          )}
+
           {/* 錯誤訊息 */}
           {error && (
             <div className="mb-4 bg-red-500/20 border border-red-500/50 text-red-200 text-sm px-4 py-2 rounded-lg">
@@ -211,7 +243,8 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
           {/* 成功訊息 */}
           {success && (
             <div className="mb-4 bg-green-500/20 border border-green-500/50 text-green-200 text-sm px-4 py-2 rounded-lg">
-              本次使用的 API Key 已設定。
+              {zh ? '金鑰已設定。' : 'Key set.'}{' '}
+              <button type="button" className="underline" onClick={handleClose}>{zh ? '完成' : 'Done'}</button>
             </div>
           )}
 
@@ -220,12 +253,17 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
             onClick={handleSave}
             className="w-full bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-semibold py-3 px-6 rounded-lg transition-all shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98] mb-4"
           >
-            開始使用
+            {zh ? '儲存金鑰' : 'Save key'}
           </button>
 
+          {rememberedInTab && (
+            <button type="button" onClick={stopRemembering} className="mb-4 w-full text-purple-100 underline">
+              {zh ? '停止暫存（本頁仍可用）' : 'Stop remembering (keep on this page)'}
+            </button>
+          )}
           {currentSource === 'manual' && (
-            <button type="button" onClick={clearManualApiKey} className="mb-4 w-full text-purple-100 underline">
-              清除本次金鑰
+            <button type="button" onClick={handleClear} className="mb-4 w-full text-purple-100 underline">
+              {zh ? '清除金鑰' : 'Clear key'}
             </button>
           )}
 
@@ -237,7 +275,7 @@ const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ onClose, showOnMount = false 
               rel="noopener noreferrer"
               className="text-purple-200 hover:text-white text-sm underline transition-colors"
             >
-              還沒有 Key? 點此免費獲取
+              {zh ? '前往 Google AI Studio 取得金鑰' : 'Get a key in Google AI Studio'}
             </a>
           </div>
         </div>
